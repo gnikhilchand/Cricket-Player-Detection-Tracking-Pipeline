@@ -5,7 +5,7 @@ from ultralytics import RTDETR
 import supervision as sv
 import time
 
-# ---  CONFIGURATION ---
+# --- GLOBAL CONFIGURATION ---
 BASE_INPUT_DIR = "/kaggle/input/khel-cricket-assignment-2/"
 GROUND_IMAGE_PATH = "/kaggle/input/khel-cricket-assignment-2/Ground Image.png"
 MODEL_TYPE = "rtdetr-l.pt"
@@ -23,7 +23,6 @@ DST_PTS = np.array([
 ], dtype=np.float32)
 
 # --- VIDEO SPECIFIC CONFIGURATIONS ---
-# Ensure these filenames match exactly what you uploaded to Kaggle
 VIDEO_JOBS = [
     {
         "filename": "2025-08-23 20-34-30.mp4",
@@ -109,8 +108,8 @@ def main():
             box_annotator = sv.BoxAnnotator(thickness=2)
             label_annotator = sv.LabelAnnotator(text_scale=0.5)
             
-            #  4.2: Trajectory (Persistent Canvas)
-            # We copy it ONCE before the loop so dots accumulate
+            #  4.2: Trajectory Canvas
+            # We start with a copy of the clean map
             ground_canvas = ground_img_resized.copy()
             
             frame_count = 0
@@ -121,6 +120,10 @@ def main():
                 if not ret: break
                 frame_count += 1
                 
+                # --- NEW FADE EFFECT LOGIC ---
+                # Every frame, we blend the current canvas with the original clean image.
+                ground_canvas = cv2.addWeighted(ground_canvas, 0.99, ground_img_resized, 0.01, 0)
+
                 #  3.1 & 3.2: Detection & Tracking
                 results = model.track(frame, persist=True, tracker="bytetrack.yaml", classes=[0], verbose=False)
                 detections = sv.Detections.from_ultralytics(results[0])
@@ -143,7 +146,8 @@ def main():
                         
                         for pt in proj_pts:
                             px, py = int(pt[0][0]), int(pt[0][1])
-                            # Draw Red Dot on Canvas (accumulates for Trajectory)
+                            
+                            # Draw Red Dot on Canvas
                             if 0 <= px < ground_w and 0 <= py < ground_h:
                                 cv2.circle(ground_canvas, (px, py), 5, (0,0,255), -1)
                 
